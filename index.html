@@ -8,8 +8,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0e0f" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="logo.png">
-<link rel="apple-touch-icon" href="logo.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="OneShot">
 <style>
     :root {
         color-scheme: light dark;
@@ -177,6 +180,11 @@
     .row:active, #pad button:not([aria-pressed="true"]):active { background: var(--press); }
     @media (hover: hover) {
         .row:hover, #pad button:not([aria-pressed="true"]):hover { background: var(--press); }
+    }
+
+    /* 아이폰 홈 화면 앱: iOS가 상태바 아래까지 흐리게 처리하므로 제목 줄을 그 아래로 내림 */
+    @media (orientation: portrait) {
+        .ios-app #app > header, .ios-app #editor header { padding-top: 44px; }
     }
 
     /* 가로로 눕힌 폰: 왼쪽 입력, 오른쪽 목록 */
@@ -441,6 +449,7 @@ const rowContent = c => `<span class="who"><img src="${FLAGS[c.code]}" alt=""><s
 
 function build() {
     document.documentElement.lang = LANG;
+    document.documentElement.classList.toggle('ios-app', navigator.standalone === true);
     $('title').textContent = T.title;
     $('clear').setAttribute('aria-label', T.clear);
     $('clear').onclick = () => setTyped('');
