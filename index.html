@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OneShot Currency</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0e0f" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+<style>
+    :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --ink: #111112;
+        --muted: #6c6c70;
+        --line: #ececee;
+        --press: #f1f1f3;
+        --off: #d3d3d7;
+        --accent: #d63f0f;
+    }
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --bg: #0e0e0f;
+            --ink: #f5f5f6;
+            --muted: #98989d;
+            --line: #262628;
+            --press: #1e1e20;
+            --off: #48484c;
+            --accent: #ff7a45;
+        }
+    }
+
+    * { box-sizing: border-box; min-width: 0; margin: 0; }
+    [hidden] { display: none !important; }
+    html, body { height: 100%; overflow: hidden; background: var(--bg); }
+    body {
+        color: var(--ink);
+        font: 16px/1.3 -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+    }
+    button {
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+    /* 전체 배치: 제목 / 입력 금액 / 통화 목록 / 키패드 */
+    #app {
+        display: grid;
+        grid-template: "top" auto "hero" auto "list" minmax(0, 1fr) "pad" auto / minmax(0, 1fr);
+        height: 100vh;
+        height: 100dvh;
+        max-width: 460px;
+        margin: 0 auto;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    header {
+        grid-area: top;
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        padding: 14px 24px 0;
+        font-size: 13px;
+        color: var(--muted);
+    }
+    h1 { font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+    #status { flex: 1; }
+    #status button { padding: 0; color: var(--accent); font-weight: 600; text-align: left; }
+    #edit { margin: -12px -12px -12px 0; padding: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+
+    /* 입력 금액 */
+    #hero { grid-area: hero; padding: 16px 24px 8px; }
+    #hero .who { height: 36px; }
+    .who { display: flex; align-items: center; gap: 12px; }
+    .who img { width: 28px; height: 28px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); flex: none; }
+    .who b { font-weight: 600; }
+    .names { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+    .names span { margin-left: 10px; color: var(--muted); font-size: 14px; }
+    #clear { margin: -10px -12px -10px auto; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); flex: none; }
+    #amount {
+        display: flex;
+        align-items: center;
+        height: 56px;
+        margin-top: 6px;
+        font-size: 48px;
+        font-weight: 600;
+        letter-spacing: -0.035em;
+        white-space: nowrap;
+    }
+    #amount::after {
+        content: "";
+        width: 3px;
+        height: 0.8em;
+        margin-left: 0.08em;
+        border-radius: 2px;
+        background: var(--accent);
+        animation: blink 1.2s ease-in-out infinite;
+    }
+    #amount span { flex: none; }
+    #symbol { margin-right: .14em; font-weight: 500; color: var(--muted); }
+    @keyframes blink { 0%, 45% { opacity: 1; } 65%, 80% { opacity: 0; } }
+    #reading { min-height: 20px; font-size: 14px; line-height: 20px; color: var(--muted); word-break: keep-all; }
+    #bill { display: flex; align-items: center; height: 44px; margin-right: -12px; }
+    #bill button { width: 40px; height: 44px; font-size: 20px; color: var(--muted); flex: none; }
+    #bill button:disabled { opacity: .3; cursor: default; }
+    #people { font-size: 14px; color: var(--muted); white-space: nowrap; flex: none; }
+    .split #people { color: var(--accent); font-weight: 600; }
+    #tip-note { flex: 1; font-size: 14px; line-height: 1.35; white-space: pre-line; font-weight: 500; color: var(--accent); }
+
+    /* 통화 목록 */
+    #list {
+        grid-area: list; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); padding: 0 12px 12px;
+        /* 아래로 더 있다는 표시 */
+        -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; height: 54px; padding: 0 12px; border-radius: 12px; }
+    .row { -webkit-touch-callout: none; }
+    .row img { pointer-events: none; }
+    .pin { display: none; flex: none; margin-left: -4px; color: var(--muted); }
+    .pinned .pin { display: block; }
+    #each { padding: 10px 12px 2px; font-size: 13px; font-weight: 600; color: var(--accent); }
+    #foot { padding: 14px 12px 20px; font-size: 13px; line-height: 1.8; color: var(--muted); text-align: center; }
+    #foot a { color: inherit; }
+
+    /* 통화 편집 */
+    #editor {
+        width: 100%; max-width: 460px; height: 100vh; height: 100dvh; max-height: none; margin: 0 auto; border: 0;
+        padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+        background: var(--bg); color: var(--ink);
+    }
+    #editor[open] { display: flex; flex-direction: column; }
+    #editor::backdrop { background: var(--bg); }
+    #editor header { align-items: center; padding: 14px 24px 12px; border-bottom: 1px solid var(--line); }
+    h2 { font-size: 20px; font-weight: 600; color: var(--ink); }
+    #done { margin: -8px -12px; padding: 12px; font-size: 16px; font-weight: 600; color: var(--accent); }
+    #choices { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 24px 24px; }
+    #choices label { display: flex; align-items: center; justify-content: space-between; height: 54px; cursor: pointer; }
+    #choices input {
+        appearance: none; -webkit-appearance: none; flex: none; width: 46px; height: 28px; margin: 0; border-radius: 14px; cursor: pointer;
+        background: radial-gradient(circle at 14px, #fff 11px, transparent 11.5px) var(--off);
+        transition: background-color .25s, background-position .25s;
+    }
+    #choices input:checked { background-color: var(--accent); background-position: 18px 0; background-repeat: no-repeat; }
+    #choices input:disabled { opacity: .4; }
+    .row .who { flex: 1 1 0; min-width: 88px; }
+    .row output { font-size: 20px; font-weight: 500; letter-spacing: -0.015em; white-space: nowrap; }
+    .row .long { font-size: 16px; }
+
+    /* 키패드 */
+    #pad {
+        grid-area: pad;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 2px 6px;
+        padding: 8px 16px 10px;
+        border-top: 1px solid var(--line);
+    }
+    #pad button { height: clamp(46px, 7.2dvh, 62px); border-radius: 14px; font-size: 26px; font-weight: 500; display: grid; place-items: center; }
+    /* 누를 때는 바로 반응하고, 뗄 때는 천천히 돌아옴 */
+    #pad button, .row { transition: background-color .4s ease-out, color .25s ease-out, transform .4s cubic-bezier(.2, .8, .2, 1); }
+    #pad button:active, .row:active { transition-duration: .07s; }
+    #pad button:active { transform: scale(.94); }
+    #pad .tip { font-size: 16px; font-weight: 600; color: var(--accent); }
+    #pad .tip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+    .row:active, #pad button:not([aria-pressed="true"]):active { background: var(--press); }
+    @media (hover: hover) {
+        .row:hover, #pad button:not([aria-pressed="true"]):hover { background: var(--press); }
+    }
+
+    /* 가로로 눕힌 폰: 왼쪽 입력, 오른쪽 목록 */
+    @media (orientation: landscape) and (max-height: 500px) {
+        #app { max-width: 900px; grid-template: "top list" auto "hero list" 1fr "pad list" auto / minmax(0, 1fr) minmax(0, 1fr); }
+        #hero { padding: 0 24px; }
+        #hero .who { height: 30px; }
+        #bill, #bill button { height: 34px; }
+        #amount { height: 40px; margin-top: 0; font-size: 36px; }
+        #pad button { height: 34px; }
+        #list { border-top: 0; border-left: 1px solid var(--line); }
+    }
+    @media (prefers-reduced-motion: reduce) { #amount::after { animation: none; } #pad button:active { transform: none; } }
+</style>
+</head>
+<body>
+
+<main id="app">
+    <header>
+        <h1 id="title"></h1>
+        <p id="status" role="status"></p>
+        <button id="edit"></button>
+    </header>
+
+    <section id="hero">
+        <div class="who">
+            <img id="hero-flag" alt="">
+            <span class="names"><b id="hero-code"></b><span id="hero-name"></span></span>
+            <button id="clear"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14"/></svg></button>
+        </div>
+        <div id="amount" aria-live="polite"><span id="symbol"></span><span id="digits"></span></div>
+        <p id="reading"></p>
+        <div id="bill">
+            <p id="tip-note"></p>
+            <button id="less">−</button>
+            <span id="people" aria-live="polite"></span>
+            <button id="more">+</button>
+        </div>
+    </section>
+
+    <section id="list"></section>
+    <section id="pad"></section>
+</main>
+
+<dialog id="editor" aria-labelledby="editor-title">
+    <header><h2 id="editor-title"></h2><button id="done"></button></header>
+    <div id="choices"></div>
+</dialog>
+
+<script>
+// ── 설정: 통화를 추가하려면 여기에 한 줄, 아래 FLAGS에 국기 하나를 넣으면 됩니다 ──
+// unit: 영어로 읽을 때의 단위 (단수/복수가 다르면 '/'로 구분)
+const CURRENCIES = [
+    { code: 'USD', symbol: '$', en: 'United States',  ko: '미국', unit: 'dollar/dollars' },
+    { code: 'EUR', symbol: '€', en: 'European Union', ko: '유럽연합', unit: 'euro/euros' },
+    { code: 'KRW', symbol: '₩', en: 'South Korea',    ko: '대한민국' },
+    { code: 'JPY', symbol: '¥', en: 'Japan',          ko: '일본', unit: 'yen' },
+    { code: 'CNY', symbol: '¥', en: 'China',          ko: '중국', unit: 'yuan' },
+    { code: 'GBP', symbol: '£', en: 'United Kingdom', ko: '영국', unit: 'pound/pounds' },
+    { code: 'CHF', symbol: 'Fr', en: 'Switzerland',    ko: '스위스', unit: 'Swiss franc/Swiss francs' },
+    { code: 'SEK', symbol: 'kr', en: 'Sweden',         ko: '스웨덴', unit: 'Swedish krona/Swedish kronor' },
+    { code: 'PLN', symbol: 'zł', en: 'Poland',         ko: '폴란드', unit: 'Polish zloty' },
+    { code: 'RUB', symbol: '₽', en: 'Russia',         ko: '러시아', unit: 'ruble/rubles' },
+    { code: 'TRY', symbol: '₺', en: 'Turkey',         ko: '터키', unit: 'Turkish lira' },
+    { code: 'CZK', symbol: 'Kč', en: 'Czech Republic', ko: '체코', unit: 'Czech koruna/Czech korunas' },
+    { code: 'HUF', symbol: 'Ft', en: 'Hungary',        ko: '헝가리', unit: 'forint/forints' },
+    { code: 'AED', symbol: 'Dh', en: 'U.A.E.',         ko: '아랍에미리트', unit: 'dirham/dirhams' },
+    { code: 'THB', symbol: '฿', en: 'Thailand',       ko: '태국', unit: 'baht' },
+    { code: 'VND', symbol: '₫', en: 'Vietnam',        ko: '베트남', unit: 'dong' },
+    { code: 'PHP', symbol: '₱', en: 'Philippines',    ko: '필리핀', unit: 'Philippine peso/Philippine pesos' },
+    { code: 'IDR', symbol: 'Rp', en: 'Indonesia',      ko: '인도네시아', unit: 'rupiah' },
+    { code: 'MYR', symbol: 'RM', en: 'Malaysia',       ko: '말레이시아', unit: 'ringgit' },
+    { code: 'TWD', symbol: 'NT$', en: 'Taiwan',         ko: '대만', unit: 'Taiwan dollar/Taiwan dollars' },
+    { code: 'HKD', symbol: 'HK$', en: 'Hong Kong',      ko: '홍콩', unit: 'Hong Kong dollar/Hong Kong dollars' },
+    { code: 'MOP', symbol: 'MOP$', en: 'Macau',        ko: '마카오', unit: 'Macau pataca/Macau patacas' },
+    { code: 'SGD', symbol: 'S$', en: 'Singapore',      ko: '싱가포르', unit: 'Singapore dollar/Singapore dollars' },
+    { code: 'AUD', symbol: 'A$', en: 'Australia',      ko: '호주', unit: 'Australian dollar/Australian dollars' },
+    { code: 'CAD', symbol: 'C$', en: 'Canada',         ko: '캐나다', unit: 'Canadian dollar/Canadian dollars' }
+];
+const NO_DECIMAL = ['KRW', 'JPY', 'VND', 'HUF', 'IDR'];
+const TIPS = [10, 15, 18, 20];
+const MAX_PEOPLE = 20;
+const MAX_DIGITS = 10;
+const REFRESH_MS = 12 * 60 * 60 * 1000;
+
+// 도착한 나라의 통화를 자동으로 고를 때 쓰는 시작 금액 (없으면 1)
+const START_AMOUNT = { KRW: 1000, JPY: 100, HUF: 100, VND: 10000, IDR: 10000 };
+
+// 폰의 시간대 → 현지 통화. '/'로 끝나면 그 아래 시간대 전부
+const ZONES = {
+    KRW: 'Asia/Seoul',
+    JPY: 'Asia/Tokyo',
+    CNY: 'Asia/Shanghai Asia/Urumqi Asia/Chongqing Asia/Harbin Asia/Kashgar',
+    HKD: 'Asia/Hong_Kong',
+    MOP: 'Asia/Macau Asia/Macao',
+    TWD: 'Asia/Taipei',
+    THB: 'Asia/Bangkok',
+    VND: 'Asia/Ho_Chi_Minh Asia/Saigon',
+    PHP: 'Asia/Manila',
+    IDR: 'Asia/Jakarta Asia/Pontianak Asia/Makassar Asia/Jayapura',
+    MYR: 'Asia/Kuala_Lumpur Asia/Kuching',
+    SGD: 'Asia/Singapore',
+    AED: 'Asia/Dubai',
+    TRY: 'Europe/Istanbul Asia/Istanbul',
+    AUD: 'Australia/',
+    GBP: 'Europe/London Europe/Belfast',
+    CHF: 'Europe/Zurich',
+    SEK: 'Europe/Stockholm',
+    PLN: 'Europe/Warsaw',
+    CZK: 'Europe/Prague',
+    HUF: 'Europe/Budapest',
+    EUR: 'Europe/Berlin Europe/Paris Europe/Rome Europe/Madrid Europe/Amsterdam Europe/Brussels Europe/Vienna Europe/Lisbon Europe/Dublin Europe/Athens Europe/Helsinki Europe/Luxembourg Europe/Monaco Europe/Malta Europe/Ljubljana Europe/Bratislava Europe/Zagreb Europe/Tallinn Europe/Riga Europe/Vilnius Europe/Andorra Europe/Vatican Europe/San_Marino Europe/Podgorica Europe/Sofia Atlantic/Canary Atlantic/Madeira Atlantic/Azores Africa/Ceuta Asia/Nicosia Europe/Nicosia',
+    RUB: 'Europe/Moscow Europe/Kaliningrad Europe/Samara Europe/Volgograd Europe/Saratov Europe/Ulyanovsk Europe/Astrakhan Europe/Kirov Asia/Yekaterinburg Asia/Omsk Asia/Novosibirsk Asia/Barnaul Asia/Tomsk Asia/Novokuznetsk Asia/Krasnoyarsk Asia/Irkutsk Asia/Chita Asia/Yakutsk Asia/Vladivostok Asia/Khandyga Asia/Sakhalin Asia/Magadan Asia/Srednekolymsk Asia/Kamchatka Asia/Anadyr',
+    USD: 'America/New_York America/Detroit America/Chicago America/Denver America/Boise America/Phoenix America/Los_Angeles America/Anchorage America/Juneau America/Sitka America/Nome America/Indiana/ America/Indianapolis America/Kentucky/ America/Louisville America/North_Dakota/ America/Menominee America/Puerto_Rico Pacific/Honolulu Pacific/Guam Pacific/Saipan',
+    CAD: 'America/Toronto America/Montreal America/Vancouver America/Edmonton America/Winnipeg America/Regina America/Halifax America/Moncton America/St_Johns America/Whitehorse America/Yellowknife America/Iqaluit'
+};
+
+const LANG = navigator.language.startsWith('ko') ? 'ko' : 'en';
+const T = {
+    ko: {
+        title: '원샷 환율 계산기', loading: '환율 불러오는 중', offline: '오프라인',
+        failed: '환율을 못 불러왔어요. 다시 시도', rate: d => `${d} 환율`,
+        pinned: '고정됨', hint: '통화를 길게 누르면 맨 위에 고정돼요',
+        clear: '금액 지우기', back: '한 자리 지우기', tip: (p, v) => `팁 ${p}% 포함 ${v}`,
+        people: n => `${n}명`, each: v => `1인당 ${v}`, eachList: '아래는 1인당 금액', less: '인원 줄이기', more: '인원 늘리기',
+        edit: '편집', editTitle: '보여줄 통화', done: '완료', source: '환율 제공'
+    },
+    en: {
+        title: 'One Shot Currency', loading: 'Loading rates', offline: 'Offline',
+        failed: "Couldn't load rates. Try again", rate: d => `Rates from ${d}`,
+        pinned: 'Pinned', hint: 'Press and hold a currency to pin it to the top',
+        clear: 'Clear amount', back: 'Delete last digit', tip: (p, v) => `${v} with ${p}% tip`,
+        people: n => n === 1 ? '1 person' : `${n} people`, each: v => `${v} each`, eachList: 'Amounts per person', less: 'Fewer people', more: 'More people',
+        edit: 'Edit', editTitle: 'Currencies to show', done: 'Done', source: 'Rates by'
+    }
+}[LANG];
+
+// 국기 이미지 (flag-icons, MIT). 인터넷 없이도 보이도록 파일에 포함
+const FLAGS = {
+    USD: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-us%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23bd3d44%22 d=%22M0 0h512v512H0%22/%3E %3Cpath stroke=%22%23fff%22 stroke-width=%2239.4%22 d=%22M0 59.1h512M0 137.8h512M0 216.6h512M0 295.4h512M0 374.2h512M0 452.9h512%22/%3E %3Cpath fill=%22%23192f5d%22 d=%22M0 0h389.1v275.7H0z%22/%3E %3Cmarker id=%22us-a%22 markerHeight=%2230%22 markerWidth=%2230%22%3E %3Cpath fill=%22%23fff%22 d=%22m15 0 9.3 28.6L0 11h30L5.7 28.6%22/%3E %3C/marker%3E %3Cpath fill=%22none%22 marker-mid=%22url(%23us-a)%22 d=%22m0 0 18 11h65 65 65 65 66L51 39h65 65 65 65L18 66h65 65 65 65 66L51 94h65 65 65 65L18 121h65 65 65 65 66L51 149h65 65 65 65L18 177h65 65 65 65 66L51 205h65 65 65 65L18 232h65 65 65 65 66z%22/%3E %3C/svg%3E",
+    EUR: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-eu%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23039%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%23fc0%22 d=%22m256 56.9 6.4 19.6H283l-16.8 12.2 6.4 19.6L256 96.2l-16.7 12.1 6.4-19.6-16.8-12.2h20.7zm85.3 22.9 6.4 19.6h20.7l-16.7 12.2 6.4 19.6-16.8-12.1-16.7 12.1 6.4-19.6-16.7-12.2h20.6zm62.5 62.4 6.4 19.7h20.7L414 174l6.4 19.7-16.7-12.2-16.7 12.2 6.4-19.7-16.8-12.1h20.7zm22.9 85.4 6.4 19.6h20.6L437 259.4l6.4 19.6-16.7-12.1-16.8 12.1 6.4-19.6-16.7-12.2h20.7zm-22.9 85.3 6.4 19.6h20.7L414 344.7l6.4 19.6-16.7-12.1-16.7 12.1 6.4-19.6-16.8-12.2h20.7zm-62.5 62.5 6.4 19.6h20.7l-16.7 12.2 6.4 19.6-16.8-12.1-16.7 12.1 6.4-19.6-16.7-12.2h20.6zM256 398.2l6.4 19.7H283L266.3 430l6.4 19.7-16.7-12.2-16.7 12.2 6.4-19.7-16.8-12.1h20.7zm-85.3-22.8L177 395h20.6L181 407.2l6.4 19.6-16.7-12.1-16.8 12.1 6.4-19.6-16.7-12.2h20.7zm-62.5-62.5 6.4 19.6h20.7l-16.8 12.2 6.4 19.6-16.7-12.1-16.7 12.1 6.4-19.6L81 332.5h20.7zm-22.9-85.3 6.4 19.6h20.7l-16.7 12.2L102 279l-16.7-12-16.7 12 6.4-19.6-16.7-12.2h20.6zm22.9-85.4 6.4 19.7h20.7L118.5 174l6.4 19.7-16.7-12.2-16.7 12.2 6.4-19.7L81 162h20.7zm62.5-62.4 6.4 19.6h20.6L181 111.6l6.4 19.6-16.7-12.1-16.8 12.1 6.4-19.6-16.7-12.2h20.7z%22/%3E %3C/svg%3E",
+    KRW: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 id=%22flag-icons-kr%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23fff%22 fill-rule=%22evenodd%22 d=%22M0 0h512v512H0Z%22/%3E %3Cg fill-rule=%22evenodd%22 transform=%22rotate(-56.3 367.2 -111.2)scale(9.375)%22%3E %3Cg id=%22kr-b%22%3E %3Cpath id=%22kr-a%22 fill=%22%23000001%22 d=%22M-6-26H6v2H-6Zm0 3H6v2H-6Zm0 3H6v2H-6Z%22/%3E %3Cuse xlink:href=%22%23kr-a%22 width=%22100%25%22 height=%22100%25%22 y=%2244%22/%3E %3C/g%3E %3Cpath stroke=%22%23fff%22 d=%22M0 17v10%22/%3E %3Cpath fill=%22%23cd2e3a%22 d=%22M0-12a12 12 0 0 1 0 24Z%22/%3E %3Cpath fill=%22%230047a0%22 d=%22M0-12a12 12 0 0 0 0 24A6 6 0 0 0 0 0Z%22/%3E %3Ccircle cy=%22-6%22 r=%226%22 fill=%22%23cd2e3a%22/%3E %3C/g%3E %3Cg fill-rule=%22evenodd%22 transform=%22rotate(236.3 196.5 59.5)scale(9.375)%22%3E %3Cuse xlink:href=%22%23kr-b%22 width=%22100%25%22 height=%22100%25%22/%3E %3Cpath stroke=%22%23fff%22 d=%22M0-23.5v3M0 17v3.5m0 3v3%22/%3E %3C/g%3E %3C/svg%3E",
+    JPY: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-jp%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23fff%22 d=%22M0 0h512v512H0z%22/%3E %3Ccircle cx=%22256%22 cy=%22256%22 r=%22153.6%22 fill=%22%23bc002d%22/%3E %3C/svg%3E",
+    CNY: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-cn%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23ee1c25%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%23ff0%22 d=%22m128 51.2 45.1 139-118.1-86h146L83 190.3zm106 13.2 32-36.8-4.3 48.6-25-41.8 44.8 19zm47.9 41.6 43.7-21.4-22.8 43-6.9-48.2 34 35zm.7 66.2 48.6-1.8-38.3 30 13.4-46.8 16.7 45.8zM236 214.4l45.6 17.2-47 12.9 30.4-38-2.2 48.6z%22/%3E %3C/svg%3E",
+    TRY: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-tr%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23e30a17%22 d=%22M0 0h512v512H0z%22/%3E %3Ccircle cx=%22212%22 cy=%22256%22 r=%22128%22 fill=%22%23fff%22/%3E %3Ccircle cx=%22244%22 cy=%22256%22 r=%22102.4%22 fill=%22%23e30a17%22/%3E %3Cpath fill=%22%23fff%22 d=%22M312.2 256 428 218.4l-71.5 98.5V195.1l71.5 98.5z%22/%3E %3C/svg%3E",
+    CZK: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-cz%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23fff%22 d=%22M0 0h682.7v512H0z%22/%3E %3Cpath fill=%22%23d7141a%22 d=%22M0 256h682.7v256H0z%22/%3E %3Cpath fill=%22%2311457e%22 d=%22M384 256 0 0v512z%22/%3E %3C/svg%3E",
+    HUF: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-hu%22 viewBox=%220 0 512 512%22%3E %3Cg fill-rule=%22evenodd%22%3E %3Cpath fill=%22%23fff%22 d=%22M512 512H0V0h512z%22/%3E %3Cpath fill=%22%23477050%22 d=%22M512 512H0V341.3h512z%22/%3E %3Cpath fill=%22%23ce2939%22 d=%22M512 170.7H0V0h512z%22/%3E %3C/g%3E %3C/svg%3E",
+    AED: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-ae%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%2300843d%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M0 170.7h512V512H0z%22/%3E %3Cpath fill=%22%23000001%22 d=%22M0 341.3h512V512H0z%22/%3E %3Cpath fill=%22%23c8102e%22 d=%22M0 0h128v512H0z%22/%3E %3C/svg%3E",
+    THB: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-th%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23a51931%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%23f4f5f8%22 d=%22M0 85.3h512v341.4H0z%22/%3E %3Cpath fill=%22%232d2a4a%22 d=%22M0 170.7h512v170.6H0z%22/%3E %3C/svg%3E",
+    VND: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-vn%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23da251d%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%23ff0%22 d=%22m256 102.4 90.3 277.9-236.4-171.8h292.2L165.7 380.3z%22/%3E %3C/svg%3E",
+    PHP: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-ph%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%230038a8%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%23ce1126%22 d=%22M0 256h512v256H0z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M443.4 256 0 512V0%22/%3E %3Cpath fill=%22%23fcd116%22 d=%22m25.2 44.4 15.4 13.3 17.9-9.8-8 18.7 15 14L45 78.9l-8.6 18.4-4.7-19.8-20.2-2.6L29 64.4zM372.1 229l.4 20.3 19.3 6.7-19.3 6.7-.4 20.3-12.3-16.2-19.5 6L352 256l-11.7-16.7 19.5 5.9zM36.5 414.7l8.6 18.4 20.3-1.7-14.8 14 7.9 18.7-17.9-9.8-15.4 13.3 3.9-20-17.5-10.5 20.2-2.6zM158.9 148l-6.6 6.6 3.2 50.3-3.3.3-6-45.9-5.5 5.4 8.2 41a51 51 0 0 0-18.4 7.7l-23.3-34.8h-7.7l28.2 36.8-2.5 2.1-33.3-38h-9.4v9.5l38 33.3-2.2 2.5-36.8-28.2v7.7l34.8 23.3a51 51 0 0 0-7.6 18.4l-41-8.2-5.5 5.5 46 6-.4 3.4-50.3-3.3-6.7 6.6 6.7 6.6 50.3-3.2.3 3.3-45.9 6 5.4 5.5 41-8.2a51 51 0 0 0 7.7 18.4l-34.8 23.3v7.7l36.8-28.2 2.1 2.5-38 33.3v9.4H92l33.3-38 2.5 2.2-28.2 36.8h7.7l23.3-34.8a51 51 0 0 0 18.4 7.6l-8.2 41 5.5 5.5 6-46 3.3.4-3.2 50.3 6.6 6.7 6.6-6.7-3.2-50.3 3.3-.3 6 45.9 5.5-5.4-8.2-41a51 51 0 0 0 18.4-7.7l23.3 34.8h7.7L190 296.6l2.5-2.1 33.3 38h9.4V323l-38-33.3 2.2-2.5 36.8 28.2v-7.7l-34.8-23.3A51 51 0 0 0 209 266l41 8.2 5.5-5.5-46-6 .4-3.3 50.3 3.2 6.7-6.6-6.7-6.6-50.3 3.3q0-1.8-.3-3.4l45.9-6-5.4-5.5-41 8.2a51 51 0 0 0-7.7-18.4l34.8-23.3v-7.7l-36.8 28.2-2.1-2.5 38-33.3v-9.4h-9.5l-33.3 38-2.5-2.2 28.2-36.8h-7.7l-23.3 34.8a51 51 0 0 0-18.4-7.6l8.2-41-5.5-5.5-6 46-3.3-.4 3.2-50.3z%22/%3E %3C/svg%3E",
+    TWD: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-tw%22 viewBox=%220 0 512 512%22%3E %3CclipPath id=%22tw-a%22%3E %3Cpath d=%22M0 0h512v512H0z%22/%3E %3C/clipPath%3E %3Cg clip-path=%22url(%23tw-a)%22%3E %3Cpath fill=%22red%22 d=%22M0 0h768v512H0z%22/%3E %3Cpath fill=%22%23000095%22 d=%22M0 0h384v256H0z%22/%3E %3Cg fill=%22%23fff%22%3E %3Cpath d=%22m164.3 135.4-2.7 10.2 10.1 2.7-2-7.4zm50 5.5-2 7.4 10.1-2.7-2.7-10.2zm-44.6-25.8-5.4 5.5 2 7.4z%22/%3E %3Cpath d=%22m166.3 128-2 7.4 5.4 5.5z%22/%3E %3Cpath d=%22m164.3 120.6-7.4 7.4 7.4 7.4 2-7.4zm14.8 29.7 5.5 5.4 7.4-2zm20.3 5.4 10.2 2.7 2.7-10.1-7.4 2z%22/%3E %3Cpath d=%22m204.9 150.3 7.4-2 2-7.4zm-33.2-2 2.7 10.1 10.2-2.7-5.5-5.4zm20.3 5.4 7.4 2 5.5-5.4z%22/%3E %3Cpath d=%22m184.6 155.7 7.4 7.4 7.4-7.4-7.4-2zm-12.9-48-10.1 2.7 2.7 10.2 5.4-5.5zm-2 33.2 2 7.4 7.4 2zm48-12.9 2-7.4-5.4-5.5z%22/%3E %3Cpath d=%22m179.1 105.7-7.4 2-2 7.4zm35.2 9.4-2-7.4-7.4-2zm5.4 20.3 7.4-7.4-7.4-7.4-2 7.4z%22/%3E %3Cpath d=%22m214.3 115.1-9.4-9.4-12.9-3.4-12.9 3.4-9.4 9.4-3.4 12.9 3.4 12.9 9.4 9.4 12.9 3.4 12.9-3.4 9.4-9.4 3.4-12.9z%22/%3E %3Cpath d=%22m214.3 140.9 5.4-5.5-2-7.4zm5.4-20.3 2.7-10.2-10.1-2.7 2 7.4zm-7.4-12.9-2.7-10.1-10.2 2.7 5.5 5.4zm-27.7-7.4-10.2-2.7-2.7 10.1 7.4-2z%22/%3E %3Cpath d=%22m192 102.3-7.4-2-5.5 5.4z%22/%3E %3Cpath d=%22m199.4 100.3-7.4-7.4-7.4 7.4 7.4 2z%22/%3E %3Cpath d=%22m204.9 105.7-5.5-5.4-7.4 2zm-20.3 50-10.2 2.7 4.7 17.6 12.9-12.9zm-5.5 20.3 12.9 48 12.9-48-12.9-12.9zm-7.4-27.7-10.1-2.7-4.7 17.5 17.5-4.7z%22/%3E %3Cpath d=%22m156.9 163.1-12.9 48 35.1-35.1-4.7-17.6zM144 140.9 108.9 176l48-12.9 4.7-17.5z%22/%3E %3Cpath d=%22m164.3 135.4-7.4-7.4-12.9 12.9 17.6 4.7zm0-14.8-2.7-10.2-17.6 4.7 12.9 12.9z%22/%3E %3Cpath d=%22M144 115.1 96 128l48 12.9 12.9-12.9zm96 25.8-17.6 4.7 4.7 17.5 48 12.9z%22/%3E %3Cpath d=%22m212.3 148.3-2.7 10.1 17.5 4.7-4.7-17.5zm-12.9 7.4-7.4 7.4 12.9 12.9 4.7-17.6zm20.3-20.3 2.7 10.2 17.6-4.7-12.9-12.9zM204.9 176l35.1 35.1-12.9-48-17.5-4.7zm7.4-68.3 10.1 2.7 4.7-17.5-17.5 4.7zm27.7 7.4L275.1 80l-48 12.9-4.7 17.5zm-12.9-22.2 12.9-48L204.9 80l4.7 17.6zm12.9 48 48-12.9-48-12.9-12.9 12.9z%22/%3E %3Cpath d=%22m219.7 120.6 7.4 7.4 12.9-12.9-17.6-4.7zM179.1 80 144 44.9l12.9 48 17.5 4.7zm-7.4 27.7 2.7-10.1-17.5-4.7 4.7 17.5z%22/%3E %3Cpath d=%22m156.9 92.9-48-12.9 35.1 35.1 17.6-4.7zm42.5 7.4 10.2-2.7-4.7-17.6L192 92.9z%22/%3E %3Cpath d=%22M204.9 80 192 32l-12.9 48L192 92.9z%22/%3E %3Cpath d=%22m184.6 100.3 7.4-7.4L179.1 80l-4.7 17.6z%22/%3E %3C/g%3E %3Ccircle cx=%22192%22 cy=%22128%22 r=%2254.4%22 fill=%22%23000095%22/%3E %3Ccircle cx=%22192%22 cy=%22128%22 r=%2248%22 fill=%22%23fff%22/%3E %3C/g%3E %3C/svg%3E",
+    HKD: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 id=%22flag-icons-hk%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23ec1b2e%22 d=%22M0 0h512v512H0%22/%3E %3Cg transform=%22translate(-13.2 -25.1)scale(1.08342)%22%3E %3Cpath id=%22hk-a%22 fill=%22%23fff%22 d=%22M282.3 119.2C203 114 166.6 218 241.6 256.4 215.6 234 221 201 231.5 184l1.9 1c-13.8 23.6-11.2 52.8 11 71-12.6-12.2-9.4-39 12.2-48.8s23.6-39.3 16.4-49.1q-14.7-25.6 9.3-39zM243.9 180l-4.7 7.4-1.8-8.6-8.6-2.3 7.8-4.3-.6-9 6.5 6.2 8.3-3.3-3.7 8 5.6 6.9z%22/%3E %3Cuse xlink:href=%22%23hk-a%22 transform=%22rotate(72 248.5 259.5)%22/%3E %3Cuse xlink:href=%22%23hk-a%22 transform=%22rotate(144 248.5 259.5)%22/%3E %3Cuse xlink:href=%22%23hk-a%22 transform=%22rotate(216 248.5 259.5)%22/%3E %3Cuse xlink:href=%22%23hk-a%22 transform=%22rotate(-72 248.5 259.5)%22/%3E %3C/g%3E %3C/svg%3E",
+    SGD: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-sg%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23fff%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%23ed2939%22 d=%22M0 0h512v256H0z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M171 34.2a94.2 94.2 0 1 0 0 187.6 103.1 103.1 0 0 1 0-187.6m42.8 15.2 14.4 44.4-37.8-27.4h46.7l-37.8 27.4zm51.4 37.4 14.4 44.4-37.8-27.5h46.7l-37.8 27.5zm-19.7 60.4 14.4 44.4-37.7-27.5h46.7L231 191.6z%22/%3E %3Cpath fill=%22%23fff%22 d=%22m182 147.2 14.4 44.4-37.7-27.5h46.6l-37.7 27.5zm-19.6-60.4 14.4 44.4-37.8-27.5h46.7l-37.8 27.5z%22/%3E %3C/svg%3E",
+    GBP: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-gb%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23012169%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M0 0h72.4L512 439.6V512h-72.4L0 72.4Zm439.6 0H512v72.4L72.4 512H0v-72.4Z%22/%3E %3Cpath fill=%22%23c8102e%22 d=%22M304.3 256 512 463.7V512L256 256ZM256 304.3 48.3 512H0l256-256ZM0 0l256 256h-48.3L0 48.3Zm463.7 0H512L256 256v-48.3Z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M170.7 0v512h170.7V0zM0 170.7v170.7h512V170.7z%22/%3E %3Cpath fill=%22%23c8102e%22 d=%22M204.8 0v512h102.4V0zM0 204.8v102.4h512V204.8z%22/%3E %3C/svg%3E",
+    CHF: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-ch%22 viewBox=%220 0 512 512%22%3E %3Cg fill-rule=%22evenodd%22 stroke-width=%221pt%22%3E %3Cpath fill=%22red%22 d=%22M0 0h512v512H0z%22/%3E %3Cg fill=%22%23fff%22%3E %3Cpath d=%22M96 208h320v96H96z%22/%3E %3Cpath d=%22M208 96h96v320h-96z%22/%3E %3C/g%3E %3C/g%3E %3C/svg%3E",
+    SEK: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-se%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23005293%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%23fecb00%22 d=%22M0 204.8h140.8V0h102.4v204.8H512v102.4H243.2V512H140.8V307.2H0z%22/%3E %3C/svg%3E",
+    PLN: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-pl%22 viewBox=%220 0 512 512%22%3E %3Cg fill-rule=%22evenodd%22%3E %3Cpath fill=%22%23fff%22 d=%22M512 512H0V0h512z%22/%3E %3Cpath fill=%22%23dc143c%22 d=%22M512 512H0V256h512z%22/%3E %3C/g%3E %3C/svg%3E",
+    RUB: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-ru%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23fff%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%230039a6%22 d=%22M0 170.7h512V512H0z%22/%3E %3Cpath fill=%22%23d52b1e%22 d=%22M0 341.3h512V512H0z%22/%3E %3C/svg%3E",
+    IDR: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-id%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23e70011%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M0 256h512v256H0Z%22/%3E %3C/svg%3E",
+    MYR: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-my%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23c00%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M0 36.6h512V512H0z%22/%3E %3Cpath fill=%22%23c00%22 d=%22M0 73.1h512V512H0z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M0 109.7h512V512H0z%22/%3E %3Cpath fill=%22%23c00%22 d=%22M0 146.3h512V512H0z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M0 182.9h512V512H0z%22/%3E %3Cpath fill=%22%23c00%22 d=%22M0 219.4h512V512H0z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M0 256h512v256H0z%22/%3E %3Cpath fill=%22%23c00%22 d=%22M0 280h255v12.6h257V512H0z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M0 329.1h512V512H0z%22/%3E %3Cpath fill=%22%23c00%22 d=%22M0 365.7h512V512H0z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M0 402.3h512V512H0z%22/%3E %3Cpath fill=%22%23c00%22 d=%22M0 438.9h512V512H0z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M0 475.4h512V512H0z%22/%3E %3Cpath fill=%22%23006%22 d=%22M0 0h256v292.6H0z%22/%3E %3Cpath fill=%22%23fc0%22 d=%22m172.3 83 5.6 38.6 21.8-32.3-11.7 37.2 33.7-19.6-26.7 28.4 39-3-36.4 14 36.3 14-38.9-3 26.7 28.4-33.7-19.6 11.7 37.2L178 171l-5.6 38.5-5.7-38.5-21.8 32.3 11.7-37.2-33.7 19.6 26.7-28.5-38.9 3.2 36.4-14.1-36.4-14 39 3-26.8-28.4 33.7 19.6-11.7-37.2 21.8 32.3zm-31.7 1.6a67.5 67.5 0 1 0 0 123.4 76 76 0 1 1 0-123.4%22/%3E %3C/svg%3E",
+    MOP: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 id=%22flag-icons-mo%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%2300785e%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%23fbd116%22 d=%22M272.5 147.4 256 96.5l-16.5 51 43.3-31.5h-53.6z%22/%3E %3Cg id=%22mo-a%22%3E %3Cpath fill=%22%23fff%22 d=%22M256 353.7H146.7l-4-4.2H256a2 2 0 0 1 1.5 2q0 1.6-1.5 2.2m0-33.4c.6-1.3 1.9-4.3 1.3-8a13 13 0 0 0-1.3-4.1 87 87 0 0 1-34.7 20.2 86 86 0 0 1-25 3.7h-67.4l6.3 8.6h65a86 86 0 0 0 55.8-20.4M139.1 294a34 34 0 0 1-10.3 2.2 86 86 0 0 0 64.8 29.3 86 86 0 0 0 62.4-26.6 470 470 0 0 0 4.8-62.9 470 470 0 0 0-4.8-72.2c-7 6.3-20.2 20-26.4 40.9a87 87 0 0 0-3.6 24.6 86 86 0 0 0 14.6 48.1 86 86 0 0 1-18-52.9 86 86 0 0 1 8.2-37 35 35 0 0 1-8-13.8 86 86 0 0 0-11.2 42.6 86 86 0 0 0 17 51.4 101 101 0 0 0-78.3-31.5 35 35 0 0 1 7.2 9.5 101 101 0 0 1 73.3 31.4 101 101 0 0 0-65.2-23.6q-20.9 0-39 7.8a87 87 0 0 0 88 55.6 87 87 0 0 1-15.4 1.4 86 86 0 0 1-60.1-24.3M256 388.7h-56.6a153 153 0 0 0 56.6 10.8 12 12 0 0 0 1.3-5.3 12 12 0 0 0-1.3-5.5m0-26.2h-99.9l8.4 6.7H256a5 5 0 0 0 1.4-3.3c0-2-1.2-3.1-1.4-3.4m0 13.4h-81.8a153 153 0 0 0 15.4 8.5H256a8 8 0 0 0 1.2-4.5 8 8 0 0 0-1.2-4%22/%3E %3Cpath fill=%22%23fbd116%22 d=%22m155.6 211.7-7-36.4-15.7 33.6 32.4-18-36.8-4.5zm49.3-58.8-29.6-22.3 10.8 35.4 12.1-35-30.3 21.3z%22/%3E %3C/g%3E %3Cuse xlink:href=%22%23mo-a%22 width=%22100%25%22 height=%22100%25%22 transform=%22matrix(-1 0 0 1 512 0)%22/%3E %3C/svg%3E",
+    AUD: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-au%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23012169%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M0 0h36.2L256 219.8V256h-36.2L0 36.2Zm219.8 0H256v36.2L36.2 256H0v-36.2Z%22/%3E %3Cpath fill=%22%23e4002b%22 d=%22M152.1 128 256 231.9V256L128 128ZM128 152.1 24.1 256H0l128-128ZM0 0l128 128h-24.1L0 24.1Zm231.9 0H256L128 128v-24.1Z%22/%3E %3Cpath fill=%22%23fff%22 d=%22M85.3 0v256h85.3V0zM0 85.3v85.3h256V85.3z%22/%3E %3Cpath fill=%22%23e4002b%22 d=%22M102.4 0v256h51.2V0zM0 102.4v51.2h256v-51.2z%22/%3E %3Cpath fill=%22%23fff%22 d=%22m128 307.2 14.8 46 45.2-17-26.7 40.2 41.6 24.7-48.2 4.2 6.6 47.9-33.3-35-33.3 35 6.6-48-48.2-4.1 41.6-24.7L68 336.1l45.2 17.1zm256 36.9 4.6 14.4 14.2-5.4-8.4 12.6 13 7.8-15 1.3 2 15-10.4-11-10.4 11 2-15-15-1.3 13-7.7-8.4-12.7 14.2 5.4zM299.9 211l4.6 14.3 14.2-5.3-8.4 12.6 13 7.7-15 1.3 2 15-10.4-11-10.4 11 2-15-15-1.3 13-7.7L281 220l14.2 5.3zm84.1-91.2 4.6 14.5 14.2-5.4-8.4 12.6 13 7.7-15 1.3 2 15-10.4-11-10.4 11 2-15-15-1.3 13-7.7-8.4-12.6 14.2 5.3zm74.8 68.7 4.6 14.4 14.1-5.3-8.3 12.6 13 7.7-15.1 1.3 2 15-10.4-11-10.4 11 2.1-15-15-1.3 13-7.7-8.4-12.6 14.1 5.3zM417.6 256l3.7 9 9.7.7-7.4 6.2 2.3 9.5-8.3-5.1-8.2 5 2.3-9.4-7.4-6.2 9.7-.7z%22/%3E %3C/svg%3E",
+    CAD: "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22flag-icons-ca%22 viewBox=%220 0 512 512%22%3E %3Cpath fill=%22%23fff%22 d=%22M0 0h512v512H0z%22/%3E %3Cpath fill=%22%23d52b1e%22 d=%22M0 0h74.8v512H0zm437.2 0H512v512h-74.8zM262.6 399l-3.3-63.8a7 7 0 0 1 8.2-7.2l63.5 11-8.6-23.6a5 5 0 0 1 1.5-5.4l69.5-56.3-15.7-7.3a5 5 0 0 1-2.5-5.8l13.7-42.3-40 8.5a5 5 0 0 1-5.4-2.8l-7.7-18.2-31.3 33.5a4.8 4.8 0 0 1-8.2-4.2l15-77.7-24 14a5 5 0 0 1-6.8-2L256 101.3l-24.5 48.2a5 5 0 0 1-6.7 2l-24.2-14 15 77.7a4.8 4.8 0 0 1-8.1 4.2L176.2 186l-7.7 18.2a5 5 0 0 1-5.4 2.8l-40-8.5 13.7 42.3a5 5 0 0 1-2.5 5.8l-15.7 7.3 69.5 56.3a5 5 0 0 1 1.5 5.4L181 339l63.5-11.1a7 7 0 0 1 8.2 7.2l-3.3 63.7z%22/%3E %3C/svg%3E"
+};
+
+// ── 상태 ──
+const $ = id => document.getElementById(id);
+const store = {
+    get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
+    set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+};
+
+const codes = CURRENCIES.map(c => c.code);
+const saved = store.get('oneshot') || {};
+const savedCodes = list => Array.isArray(list) ? [...new Set(list)].filter(c => codes.includes(c)) : [];
+
+let order = savedCodes(saved.order); // 맨 앞이 입력 통화, 나머지는 최근에 쓴 순서
+codes.forEach((code, i) => {          // 새로 추가된 통화는 기본 목록의 앞 통화 바로 뒤에 넣음
+    if (!order.includes(code)) order.splice(order.indexOf(codes[i - 1]) + 1, 0, code);
+});
+let pins = savedCodes(saved.pins);    // 고정한 통화 (고정한 순서)
+let hidden = savedCodes(saved.hidden); // 숨긴 통화
+let local = saved.local;             // 마지막으로 확인한 현지 통화
+let amount = saved.amount > 0 ? saved.amount : 1;
+let typed = null;  // 입력 중인 글자 (예: '1234.5'). null이면 다음 숫자가 금액을 새로 시작
+let tip = 0;
+let people = 1;
+let rates = null;
+
+const save = () => store.set('oneshot', { order, amount, pins, hidden, local });
+
+// ── 숫자 표시 ──
+const format = (value, options) => new Intl.NumberFormat(undefined, { numberingSystem: 'latn', ...options }).format(value);
+const DECIMAL = format(1.5)[1];
+
+// 1보다 작은 금액은 0으로 보이지 않게 유효숫자 2자리로 표시
+const precision = (code, value) => value > 0 && value < 1
+    ? { maximumSignificantDigits: 2 }
+    : { maximumFractionDigits: NO_DECIMAL.includes(code) ? 0 : 2 };
+
+const formatMoney = (code, value) => format(value, precision(code, value));
+
+function formatTyped(text) {
+    const [int, fraction] = text.split('.');
+    return format(Number(int)) + (fraction === undefined ? '' : DECIMAL + fraction);
+}
+
+// ── 금액 읽기: 원화는 한국어(칠천 팔백원), 나머지는 영어(seven thousand eight hundred dollars) ──
+function readMoney(code, value, text) {
+    if (!value) return '';
+    // 화면에 보이는 숫자와 똑같이 읽음
+    text ??= new Intl.NumberFormat('en-US', { useGrouping: false, ...precision(code, value) }).format(value);
+    const [int, fraction = ''] = text.split('.');
+    if (code === 'KRW') {
+        return readKorean(int) + (fraction && ` 점 ${[...fraction].map(d => '영일이삼사오육칠팔구'[d]).join('')}`) + '원';
+    }
+    const [one, many = one] = CURRENCIES.find(c => c.code === code).unit.split('/');
+    const point = fraction && ` point ${[...fraction].map(d => ONES[d]).join(' ')}`;
+    return `${readEnglish(int)}${point} ${text === '1' ? one : many}`;
+}
+
+// 숫자를 뒤에서부터 size자리씩 나눔 (앞쪽 묶음이 먼저)
+const chunk = (int, size) => int.padStart(Math.ceil(int.length / size) * size, '0').match(new RegExp(`.{${size}}`, 'g'));
+
+function readKorean(int) {
+    const groups = chunk(int, 4);
+    const words = groups.map((group, i) => {
+        const scale = groups.length - 1 - i;
+        const read = [...group].map((d, j) => d === '0' ? '' : (d === '1' && j < 3 ? '' : ' 일이삼사오육칠팔구'[d]) + ['천', '백', '십', ''][j]);
+        if (!read.join('')) return '';
+        if (scale === 1 && i === 0 && Number(group) === 1) return '만'; // '일만'이 아니라 '만'
+        if (scale === 0 && read[0]) read[0] += ' ';                    // 칠천 팔백
+        return read.join('').trim() + ['', '만', '억', '조', '경'][scale];
+    });
+    return words.filter(Boolean).join(' ') || '영';
+}
+
+const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const TENS = '- - twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+
+function readEnglish(int) {
+    const groups = chunk(int, 3);
+    const words = groups.map((group, i) => {
+        const n = Number(group), rest = n % 100;
+        if (!n) return '';
+        return [
+            n >= 100 && `${ONES[Math.floor(n / 100)]} hundred`,
+            rest >= 20 ? TENS[Math.floor(rest / 10)] + (rest % 10 ? '-' + ONES[rest % 10] : '') : rest > 0 && ONES[rest],
+            ['', 'thousand', 'million', 'billion', 'trillion', 'quadrillion'][groups.length - 1 - i]
+        ].filter(Boolean).join(' ');
+    });
+    return words.filter(Boolean).join(' ') || 'zero';
+}
+
+// ── 화면 ──
+const rows = {};
+const foot = document.createElement('footer');
+const each = document.createElement('p');
+
+const rowContent = c => `<span class="who"><img src="${FLAGS[c.code]}" alt=""><span class="names"><b>${c.code}</b><span>${c[LANG]}</span></span>`;
+
+function build() {
+    document.documentElement.lang = LANG;
+    $('title').textContent = T.title;
+    $('clear').setAttribute('aria-label', T.clear);
+    $('clear').onclick = () => setTyped('');
+    $('edit').textContent = T.edit;
+    $('edit').onclick = openEditor;
+    $('editor-title').textContent = T.editTitle;
+    $('done').textContent = T.done;
+    $('done').onclick = () => $('editor').close();
+    $('less').setAttribute('aria-label', T.less);
+    $('more').setAttribute('aria-label', T.more);
+    $('less').onclick = () => { people--; render(); };
+    $('more').onclick = () => { people++; render(); };
+
+    each.id = 'each';
+    each.textContent = T.eachList;
+    foot.id = 'foot';
+    // 무료 환율 API의 출처 표기
+    foot.innerHTML = `<p id="hint">${T.hint}</p><p>${T.source} <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">ExchangeRate-API</a></p>`;
+
+    for (const c of CURRENCIES) {
+        const row = document.createElement('button');
+        row.className = 'row';
+        row.innerHTML = `${rowContent(c)}<svg class="pin" role="img" aria-label="${T.pinned}" width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M4 1h6v1.2l-.9.7.3 3L11 7.4v1.1H7.6V12L7 13.3 6.4 12V8.5H3V7.4l1.6-1.5.3-3L4 2.2z"/></svg></span><output></output>`;
+        row.onclick = () => select(c.code);
+        row.dataset.code = c.code;
+        rows[c.code] = row;
+    }
+
+    const backIcon = '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h13a2 2 0 012 2v12a2 2 0 01-2 2H10l-7-8zM13 11l6 6M19 11l-6 6"/></svg>';
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'back'].forEach((key, i) => {
+        const button = document.createElement('button');
+        button.dataset.key = key;
+        button.innerHTML = key === 'back' ? backIcon : key === '.' ? DECIMAL : key;
+        if (key === 'back') button.setAttribute('aria-label', T.back);
+        button.onclick = () => press(key);
+        $('pad').append(button);
+
+        // 각 줄의 오른쪽 끝은 팁 버튼
+        if (i % 3 === 2) {
+            const percent = TIPS[(i - 2) / 3];
+            const tipButton = document.createElement('button');
+            tipButton.className = 'tip';
+            tipButton.dataset.tip = percent;
+            tipButton.textContent = `+${percent}%`;
+            tipButton.onclick = () => { tip = tip === percent ? 0 : percent; render(); };
+            $('pad').append(tipButton);
+        }
+    });
+    arrange();
+}
+
+function arrange() {
+    const current = CURRENCIES.find(c => c.code === order[0]);
+    $('hero-flag').src = FLAGS[current.code];
+    $('hero-code').textContent = current.code;
+    $('symbol').textContent = current.symbol;
+    $('hero-name').textContent = current[LANG];
+
+    // 고정한 통화가 먼저, 나머지는 최근에 쓴 순서
+    const listed = [...pins, ...order.filter(c => !pins.includes(c))].filter(c => c !== order[0] && !hidden.includes(c));
+    for (const code of codes) rows[code].classList.toggle('pinned', pins.includes(code));
+    $('list').replaceChildren(each, ...listed.map(code => rows[code]), foot);
+    $('hint').hidden = pins.length > 0;
+    $('list').scrollTop = 0;
+}
+
+function render() {
+    const from = order[0];
+    const total = amount * (1 + tip / 100);
+    const share = total / people; // 목록에는 1인당 금액을 보여줌
+
+    $('digits').textContent = typed === null ? formatMoney(from, amount) : formatTyped(typed);
+    fitAmount();
+    $('reading').textContent = readMoney(from, amount, typed ?? undefined);
+    $('reading').lang = from === 'KRW' ? 'ko' : 'en';
+    $('clear').hidden = amount === 0 && !typed;
+    $('tip-note').textContent = !amount ? '' : [
+        tip && T.tip(tip, formatMoney(from, total)),
+        people > 1 && T.each(formatMoney(from, share))
+    ].filter(Boolean).join('\n');
+    $('people').textContent = T.people(people);
+    $('bill').classList.toggle('split', people > 1);
+    $('less').disabled = people === 1;
+    $('more').disabled = people === MAX_PEOPLE;
+    each.hidden = people === 1;
+
+    for (const code of order.slice(1)) {
+        const value = rates ? share / rates[from] * rates[code] : 0;
+        const output = rows[code].querySelector('output');
+        output.textContent = rates ? formatMoney(code, value) : '–';
+        output.classList.toggle('long', output.textContent.length > 14);
+    }
+    document.querySelectorAll('.tip').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.tip) === tip));
+}
+
+// 긴 금액은 한 줄에 들어오도록 글자를 줄임
+function fitAmount() {
+    const el = $('amount');
+    el.style.fontSize = '';
+    if (el.scrollWidth > el.clientWidth) {
+        const size = parseFloat(getComputedStyle(el).fontSize);
+        el.style.fontSize = Math.floor(size * el.clientWidth / el.scrollWidth * 0.97) + 'px';
+    }
+}
+
+// ── 동작 ──
+function setTyped(text) {
+    typed = text;
+    amount = Number(text) || 0;
+    save();
+    render();
+}
+
+function press(key) {
+    const text = typed ?? '';
+    const [int, fraction] = text.split('.');
+    if (key === 'back') return setTyped(text.slice(0, -1));
+    if (key === '.') return fraction === undefined && setTyped((int || '0') + '.');
+    if (fraction === undefined ? int.length < MAX_DIGITS : fraction.length < 2) {
+        setTyped(text === '0' ? key : text + key);
+    }
+}
+
+// 고른 통화를 맨 위로. 환산된 금액을 이어받고, 숫자를 누르면 새로 입력
+function select(code) {
+    if (rates) amount = amount / rates[order[0]] * rates[code];
+    order = [code, ...order.filter(c => c !== code)];
+    typed = null;
+    save();
+    arrange();
+    render();
+}
+
+// 통화 편집: 끈 통화는 목록에서 숨김
+function openEditor() {
+    $('choices').replaceChildren(...CURRENCIES.map(c => {
+        const label = document.createElement('label');
+        label.innerHTML = `${rowContent(c)}</span><input type="checkbox" value="${c.code}">`;
+        label.lastChild.checked = !hidden.includes(c.code);
+        label.lastChild.onchange = e => setHidden(c.code, !e.target.checked);
+        return label;
+    }));
+    lockLastTwo();
+    $('editor').showModal();
+    $('choices').scrollTop = 0;
+}
+
+function setHidden(code, hide) {
+    hidden = hidden.filter(c => c !== code);
+    if (hide) {
+        hidden.push(code);
+        pins = pins.filter(c => c !== code);
+        // 입력 중인 통화를 숨기면 다음 통화가 맨 위로
+        if (code === order[0]) select(order.find(c => !hidden.includes(c)));
+    }
+    save();
+    arrange();
+    render();
+    lockLastTwo();
+}
+
+// 환산하려면 통화가 둘은 있어야 하므로 마지막 두 개는 끌 수 없음
+function lockLastTwo() {
+    const last = codes.length - hidden.length <= 2;
+    for (const input of $('choices').querySelectorAll('input')) input.disabled = last && input.checked;
+}
+
+// 다른 나라에 도착하면 그 나라 통화를 맨 위로. 이후에 직접 바꾼 통화는 건드리지 않음
+function followLocation() {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const code = codes.find(c => ZONES[c].split(' ').some(z => z === zone || (z.endsWith('/') && zone.startsWith(z))));
+    if (!code || code === local) return false;
+    local = code;
+    const atHome = LANG === 'ko' && code === 'KRW'; // 한국에서는 쓰던 화면 그대로
+    if (!atHome) {
+        hidden = hidden.filter(c => c !== code);
+        order = [...new Set([code, ...(LANG === 'ko' ? ['KRW'] : []), ...order])];
+        amount = START_AMOUNT[code] ?? 1;
+        typed = null;
+    }
+    save();
+    return !atHome;
+}
+
+function togglePin(code) {
+    pins = pins.includes(code) ? pins.filter(c => c !== code) : [...pins, code];
+    save();
+    arrange();
+}
+
+// 길게 누르면 고정/해제. 스크롤하려고 손가락을 움직이면 취소
+const HOLD_MS = 800;
+let holdTimer, holdStart, held = false;
+const cancelHold = () => clearTimeout(holdTimer);
+$('list').addEventListener('pointerdown', e => {
+    cancelHold();
+    held = false;
+    const row = e.target.closest('.row');
+    if (!row || e.button !== 0 || !e.isPrimary) return;
+    holdStart = e;
+    holdTimer = setTimeout(() => {
+        held = true;
+        navigator.vibrate?.(10);
+        togglePin(row.dataset.code);
+    }, HOLD_MS);
+});
+window.addEventListener('pointermove', e => {
+    if (holdStart && Math.hypot(e.clientX - holdStart.clientX, e.clientY - holdStart.clientY) > 10) cancelHold();
+});
+window.addEventListener('pointerup', cancelHold);
+window.addEventListener('pointercancel', cancelHold);
+$('list').addEventListener('scroll', cancelHold);
+document.addEventListener('touchstart', () => {}, { passive: true }); // iOS에서 :active 효과를 켜는 데 필요
+$('list').addEventListener('contextmenu', e => e.preventDefault());
+// 길게 누른 손을 뗄 때 통화가 선택되지 않게 함
+$('list').addEventListener('click', e => { if (held) { held = false; e.stopPropagation(); } }, true);
+
+// PC 키보드와 붙여넣기 (목록에서 P: 고정)
+document.addEventListener('keydown', e => {
+    if ($('editor').open || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^[0-9]$/.test(e.key)) press(e.key);
+    else if (e.key === '.' || e.key === ',') press('.');
+    else if (e.key === 'Backspace') press('back');
+    else if (e.key === 'Escape') setTyped('');
+    else if (e.key.toLowerCase() === 'p' && document.activeElement.matches('.row')) {
+        const row = document.activeElement;
+        togglePin(row.dataset.code);
+        row.focus();
+    }
+});
+document.addEventListener('paste', e => {
+    if ($('editor').open) return;
+    const text = [...e.clipboardData.getData('text')].filter(ch => /[0-9]/.test(ch) || ch === DECIMAL).join('').replace(DECIMAL, '.');
+    if (!/\d/.test(text)) return;
+    setTyped('');
+    for (const ch of text) press(ch);
+});
+window.addEventListener('resize', fitAmount);
+
+// ── 환율 ──
+const isValid = r => !!r && codes.every(code => r[code] > 0);
+
+async function requestRates() {
+    const res = await fetch('https://open.er-api.com/v6/latest/USD');
+    const data = await res.json();
+    if (!isValid(data.rates)) throw new Error('invalid rates');
+    return { rates: data.rates, date: data.time_last_update_unix * 1000, fetched: Date.now() };
+}
+
+function showStatus(data, offline) {
+    if (!data) {
+        const retry = document.createElement('button');
+        retry.textContent = T.failed;
+        retry.onclick = loadRates;
+        return $('status').replaceChildren(retry);
+    }
+    const date = new Date(data.date).toLocaleDateString(LANG, { month: 'short', day: 'numeric' });
+    $('status').textContent = `${offline ? T.offline + ' · ' : ''}${T.rate(date)}`;
+}
+
+async function loadRates() {
+    let data = store.get('oneshot-rates');
+    if (!isValid(data?.rates)) data = null;
+    let offline = false;
+
+    // 저장된 환율을 먼저 보여주고, 오래됐으면 새로 받음
+    if (data) { rates = data.rates; showStatus(data); render(); }
+    else $('status').textContent = T.loading;
+
+    if (!data || Date.now() - data.fetched > REFRESH_MS) {
+        try {
+            data = await requestRates();
+            store.set('oneshot-rates', data);
+        } catch { offline = true; }
+    }
+    if (data) rates = data.rates;
+    showStatus(data, offline);
+    render();
+}
+window.addEventListener('online', loadRates);
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (followLocation()) arrange();
+    loadRates();
+});
+
+followLocation();
+build();
+render();
+loadRates();
+
+// 인터넷 없이도 앱이 열리게 함 (sw.js)
+navigator.serviceWorker?.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
