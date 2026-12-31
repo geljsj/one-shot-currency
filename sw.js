@@ -1,15 +1,15 @@
 // 인터넷 없이도 앱이 열리도록 화면을 폰에 저장해 두는 파일. index.html과 같은 폴더에 두세요.
 // 저장된 화면을 바로 보여주고, 뒤에서 새 버전을 받아 다음에 열 때 적용합니다.
-const CACHE = 'oneshot-currency-v2';
+const CACHE = 'oneshot-currency-v3';
 const PAGE = new URL('./', self.location).href;
-const LOGO = new URL('logo.png', PAGE).href;
-const FILES = [PAGE, LOGO];
+const EXTRAS = ['logo.png', 'manifest.webmanifest'].map(file => new URL(file, PAGE).href);
+const FILES = [PAGE, ...EXTRAS];
 
 self.addEventListener('install', event => {
     event.waitUntil((async () => {
         const cache = await caches.open(CACHE);
         await cache.add(new Request(PAGE, { cache: 'no-cache' }));
-        await cache.add(LOGO).catch(() => {}); // 아이콘이 없어도 앱은 동작
+        await Promise.allSettled(EXTRAS.map(url => cache.add(url))); // 이 파일들이 없어도 앱은 동작
         await self.skipWaiting();
     })());
 });
